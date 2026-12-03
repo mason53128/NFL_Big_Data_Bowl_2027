@@ -210,7 +210,7 @@ So Combine "speed" is really several different abilities, and the 40 captures on
 
 ## Measuring In-Game Speed
 
-To measure how fast each receiver plays on Sundays, we used Next Gen Stats tracking from NFL regular-season games (2023–2025). We kept only plays where the receiver ran a route and removed plays wiped out by penalties, so receivers are not rated "slow" on snaps where they were blocking. For each route, we recorded his maximum speed after the snap and his maximum acceleration in the first two seconds (burst). Each player's routes were then summarized into three numbers:
+To measure how fast each receiver plays on Sundays, we used Next Gen Stats tracking from NFL regular-season games (2023–2025). We kept only plays where the receiver ran a route, so receivers are not rated "slow" on snaps where they were blocking, and we removed plays wiped out by penalties. For each route, we recorded his maximum speed after the snap and his maximum acceleration in the first two seconds (burst). Each player's routes were then summarized into three numbers:
 
 - **Game top speed:** the 95th percentile of his per-route maximum speeds, which reflects how fast he gets on his fastest routes without letting one unusual play or sensor glitch decide it.
 - **Typical route speed:** the median of his per-route maximum speeds.
@@ -290,7 +290,7 @@ In total, 69 receivers ran at least 50 routes: 29 from the 2023 class, 23 from 2
 
 The fastest receivers by game top speed are mostly players known for stretching the field, such as Jalin Hyatt, Marvin Mims, Tre Tucker and Isaiah Bond. That suggests the measure captures real speed. Top game speeds sit around 9.5–9.8 yards per second (about 20 mph), well below the 11+ yards per second these players reach in the 40. Receivers rarely get a full-length straight-line sprint in a game, so game speed reflects how fast a player runs within real routes, not his absolute ceiling.
 
-A concern with any in-game measure is that it might reward playing time rather than speed. Game top speed is essentially unrelated to the number of routes run (r = 0.10), so starters and backups are measured on a level field. Some of the fastest players, such as Devontez Walker (74 routes) and Jermaine Burton (95 routes), have small samples, though, so their exact numbers are less certain than those of high-volume players like Tre Tucker (1,388 routes).
+A concern with any in-game measure is that it might reward playing time rather than speed. Game top speed is essentially unrelated to the number of routes run (r = −0.10), so starters and backups are measured on a level field. Some of the fastest players, such as Devontez Walker (74 routes) and Jermaine Burton (95 routes), have small samples, though, so their exact numbers are less certain than those of high-volume players like Tre Tucker (1,388 routes).
 
 ## Which Combine Measures Relate to Game Speed?
 
@@ -346,7 +346,21 @@ wr_model_data |>
 
 All 69 receivers with game data also had Combine tracking data. Correlations involving the 40-yard dash use slightly fewer players, because some receivers did not run it.
 
-**Tracking beats the stopwatch.** The best single predictor of game top speed is peak speed in the 40 measured by the sensors (r = 0.60). The official 40 time does worse (r = −0.53), and the 10-yard split is weak (r = −0.21). Squaring the correlations, sensor top speed explains about 36% of the differences between receivers in game top speed, compared with about 28% for the official 40 time. This fits our earlier finding that the 40 time blends a player's start with his top speed. What carries over to games is the top speed, and the tracking data measures that directly.
+**Tracking edges out the stopwatch.** The best single predictor of game top speed is peak speed in the 40 measured by the sensors (r = 0.60). The official 40 time does slightly worse (r = −0.53), and the 10-yard split is weak (r = −0.21). Squaring the correlations, sensor top speed explains about 36% of the differences between receivers in game top speed, compared with about 28% for the official 40 time. This fits our earlier finding that the 40 time blends a player's start with his top speed. What carries over to games is the top speed, and the tracking data measures that directly. With only about 60 receivers, though, each correlation is uncertain, and their confidence intervals overlap substantially (table below). The gap between the two is suggestive rather than definitive; we test it more directly in the next section.
+
+```{r}
+#| label: correlation-ci
+# 95% confidence intervals for the strongest Combine-game correlations
+map_dfr(c("forty_top_speed", "forty", "go_top_speed"), function(v) {
+  ct <- cor.test(wr_model_data[[v]], wr_model_data$game_top_speed)
+  tibble(`Combine measure` = v,
+         r          = unname(ct$estimate),
+         `95% low`  = ct$conf.int[1],
+         `95% high` = ct$conf.int[2],
+         Receivers  = unname(ct$parameter) + 2)
+}) |>
+  kable(digits = 2, caption = "Correlation with game top speed, with 95% confidence intervals")
+```
 
 **Go-route speed adds a second signal.** Top speed on the go route is nearly as predictive (r = 0.51) and is the only Combine measure with any link to game burst (r = 0.23). Because go-route speed and 40 top speed overlap only moderately (r = 0.45), the two may work better together than either does alone, which we test in the next section.
 
@@ -429,11 +443,45 @@ summary(best_fit)$r.squared
 
 ### What the models tell us
 
-Fifty-six receivers had every measure available: 22 from 2023, 21 from 2024 and 13 from 2025. This is lower than the previous count of 69 because some players opted out of socomonlys, most commonly the 40 yard dash.
+Fifty-six receivers had every measure available: 22 from 2023, 21 from 2024 and 13 from 2025. This is lower than the previous count of 69 because some players opted out of some drills, most commonly the 40-yard dash.
 
-**The Combine does predict game speed, and tracking data predicts it better.** The baseline that ignores the Combine explains nothing (cross-validated R² of −0.04). The official 40 time explains about 20% of the differences between receivers in game top speed. Sensor-measured top speed in the 40 explains about 32%, roughly one and a half times as much, from the same drill. The gap is even larger on the 2025 class: predictions from the official 40 time correlate only 0.26 with the rookies' actual game speed, while predictions from sensor top speed correlate 0.55.
+**The Combine does predict game speed, and tracking data consistently predicts it better.** The baseline that ignores the Combine explains nothing (cross-validated R² of −0.04). The official 40 time explains about 20% of the differences between receivers in game top speed. Sensor-measured top speed in the 40 explains about 32%, roughly one and a half times as much, from the same drill. The gap is even larger on the 2025 class: predictions from the official 40 time correlate only 0.26 with the rookies' actual game speed, while predictions from sensor top speed correlate 0.55.
 
-**The best model combines 40 top speed and go-route speed.** It has the lowest error in both cross-validation (0.279 yd/s) and the 2025 test (0.267 yd/s), and the highest 2025 correlation (r = 0.57). The improvement over 40 top speed alone is small, though, so most of the predictive value comes from the 40.
+**40 top speed does most of the work; go-route speed adds little.** The model combining 40 top speed and go-route speed has the lowest error in both cross-validation (0.279 yd/s) and the 2025 test (0.267 yd/s), and the highest 2025 correlation (r = 0.57). But its edge over 40 top speed alone is tiny (cross-validated R² of 0.324 vs. 0.316), so we treat the two models as essentially tied. We use the two-measure model below because it performed best on both tests, but nearly all of its predictive value comes from the 40.
+
+**How certain are these differences?** With 56 receivers, a few players can move these numbers. To check, we resampled the receivers with replacement 500 times, re-ran the leave-one-out comparison on each resample, and recorded how much each model's cross-validated R² beat the official 40 time's.
+
+```{r}
+#| label: bootstrap-cv
+# Cross-validated R² for one formula on one data set
+cv_r2 <- function(f, data) {
+  pred <- loocv_preds(f, data)
+  1 - sum((data$game_top_speed - pred)^2) /
+      sum((data$game_top_speed - mean(data$game_top_speed))^2)
+}
+
+set.seed(2027)
+boot_gaps <- map_dfr(1:500, function(b) {
+  d <- model_df[sample(nrow(model_df), replace = TRUE), ]
+  r2_forty <- cv_r2(game_top_speed ~ forty, d)
+  r2_top   <- cv_r2(game_top_speed ~ forty_top_speed, d)
+  r2_two   <- cv_r2(game_top_speed ~ forty_top_speed + go_top_speed, d)
+  tibble(`40 top speed vs. official 40 time`        = r2_top - r2_forty,
+         `40 top + go-route vs. official 40 time`   = r2_two - r2_forty,
+         `40 top + go-route vs. 40 top speed alone` = r2_two - r2_top)
+})
+
+boot_gaps |>
+  pivot_longer(everything(), names_to = "Comparison", values_to = "gap") |>
+  group_by(Comparison) |>
+  summarise(`Median gain in CV R²` = median(gap),
+            `95% low`  = quantile(gap, 0.025),
+            `95% high` = quantile(gap, 0.975),
+            `Share of resamples better` = mean(gap > 0)) |>
+  kable(digits = 3, caption = "Bootstrap comparison of models (500 resamples)")
+```
+
+Sensor top speed beat the official 40 time in about nine out of ten resamples, with a typical gain of about 0.11 in cross-validated R². However, the 95% interval runs from slightly below zero to about 0.25, so we cannot rule out that the two are equally predictive. Adding go-route speed to 40 top speed is close to a coin flip: it helped in only about 60% of resamples. Because each resample contains some players more than once, these intervals are, if anything, slightly optimistic. The evidence points consistently toward sensor top speed, but a larger sample is needed to confirm the size of its advantage.
 
 **More measures are not always better.** Adding average route speed made predictions worse on both tests. With only 56 players, an extra measure that is only weakly related to game speed adds noise rather than information. This is a sign of overfitting.
 
@@ -443,7 +491,7 @@ Fifty-six receivers had every measure available: 22 from 2023, 21 from 2024 and 
 
 ## Ranking Receivers and Examining Surprises
 
-Using the best model (40 top speed + go-route speed), we predicted each receiver's game top speed and ranked receivers from fastest to slowest. Every prediction is out-of-sample: each player's prediction comes from a model fit without him. We then compared the predicted ranking with the actual game-speed ranking, and with a ranking based on the official 40 time.
+Using the two-measure model (40 top speed + go-route speed), we predicted each receiver's game top speed and ranked receivers from fastest to slowest. Every prediction is out-of-sample: each player's prediction comes from a model fit without him. We then compared the predicted ranking with the actual game-speed ranking, and with a ranking based on the official 40 time.
 
 ```{r}
 #| label: rankings
@@ -468,6 +516,7 @@ tibble(
 model_df |>
   arrange(pred_rank) |>
   select(Player = display_name, Class = draft_year, `40 time` = forty,
+         Routes = n_routes,
          `Predicted speed` = pred_speed, `Actual speed` = game_top_speed,
          `Predicted rank` = pred_rank, `Actual rank` = actual_rank) |>
   head(10) |>
@@ -512,10 +561,16 @@ As a final test, we trained the model on the 2023 and 2024 classes only and used
 #| label: rookies-2025
 fit_2324 <- lm(best_formula, data = train)
 
-test |>
+rookies_2025 <- test |>
   mutate(pred_speed  = predict(fit_2324, newdata = test),
          pred_rank   = rank(-pred_speed),
-         actual_rank = rank(-game_top_speed)) |>
+         actual_rank = rank(-game_top_speed),
+         rank_miss   = actual_rank - pred_rank)
+
+# Rank correlation between predicted and actual game speed for the 2025 class
+cor(rookies_2025$pred_rank, rookies_2025$actual_rank, method = "spearman")
+
+rookies_2025 |>
   arrange(pred_rank) |>
   select(Player = display_name, `40 time` = forty, Routes = n_routes,
          `Predicted speed` = pred_speed, `Actual speed` = game_top_speed,
@@ -551,19 +606,56 @@ model_df |>
   kable()
 ```
 
+To check whether role matters beyond the ten biggest surprises, we tested it across all 56 receivers. We asked three questions: (1) do the model's misses line up with deep-route share, (2) how much better would the model fit if it knew each player's deep-route share, and (3) does the Combine still predict game speed when we measure game speed only on deep routes, where every receiver has room to reach full speed? Deep-route share is only known after a player reaches the NFL, so (2) explains the model's misses but could not be used before the draft.
+
+```{r}
+#| label: role-test
+role_df <- model_df |>
+  left_join(route_mix, by = "nfl_id")
+
+# (1) Do the model's misses line up with deep-route share?
+cor.test(role_df$residual, role_df$deep_share)
+
+# (2) Cross-validated R² with and without deep-route share
+c(`40 top + go-route`              = cv_r2(best_formula, role_df),
+  `40 top + go-route + deep share` = cv_r2(update(best_formula, . ~ . + deep_share), role_df))
+
+# (3) Game top speed measured on deep routes only
+deep_speed <- wr_play_speed |>
+  filter(route_ran %in% deep_routes) |>
+  group_by(nfl_id) |>
+  summarise(n_deep = n(), deep_top_speed = quantile(play_max_speed, 0.95))
+
+role_df <- role_df |> left_join(deep_speed, by = "nfl_id")
+summary(role_df$n_deep)
+
+map_dfr(c("forty_top_speed", "forty", "go_top_speed"), function(v) {
+  tibble(`Combine measure`  = v,
+         `All routes`       = cor(role_df[[v]], role_df$game_top_speed),
+         `Deep routes only` = cor(role_df[[v]], role_df$deep_top_speed))
+}) |>
+  kable(digits = 2, caption = "Correlation with game top speed: all routes vs. deep routes only")
+```
+
 ### What the rankings and surprises tell us
 
 **Ranking.** The model's ranking of receivers matches their actual game-speed ranking with a rank correlation of 0.59, compared with 0.54 for a ranking by official 40 time. The improvement in ranking is smaller than the improvement in prediction accuracy reported earlier, because the 40 already puts the very fastest and slowest players in roughly the right order. Where tracking helps most is in the middle of the pack, where 40 times are bunched within a few hundredths of a second.
 
-**Predicting the 2025 class.** Trained only on earlier classes, the model ranked the 13 qualifying 2025 rookies with a rank correlation of about 0.61. It correctly picked Isaiah Bond as the fastest rookie in games, and its top two picks (Bond and Arian Smith) both finished in the actual top three. Its largest misses were Tez Johnson (predicted 10th, actually 4th) and Elic Ayomanor (predicted 9th, actually last).
+**Predicting the 2025 class.** Trained only on earlier classes, the model ranked the 13 qualifying 2025 rookies with a rank correlation of about 0.61. It correctly picked Isaiah Bond as the fastest rookie in games, and its top two picks (Bond and Arian Smith) both finished in the actual top three. Its largest rank miss was Tez Johnson (predicted 10th, actually 4th); Chimere Dike (3rd to 8th) and Jaylin Noel (6th to 11th) each missed by five places. Measured in speed rather than rank, the largest miss was Elic Ayomanor, who finished last among the rookies, about 0.56 yd/s slower than predicted.
 
-**The surprises are explained largely by role.** Game top speed depends not only on how fast a receiver can run, but on how often his routes give him room to reach full speed. The receivers who were faster than predicted ran deep routes (go, post, corner and wheel) on about 54% of their routes on average, compared with a median of about 40% across all receivers. Jermaine Burton ran deep on 77% of his routes. The receivers who were slower than predicted ran deep on only about 38%. Elijah Higgins is the clearest case: he lined up at tight end on about half of his NFL routes. Tight ends rarely get clean vertical releases, so his game speed reflects his position change more than his athleticism.
+**Role explains much of what the model misses.** Game top speed depends not only on how fast a receiver can run, but on how often his routes give him room to reach full speed. Across all 56 receivers, the model's misses are clearly tied to deep-route share (r = 0.48, 95% CI 0.25–0.66, p < 0.001): receivers who run more go, post, corner and wheel routes tend to be faster in games than their Combine numbers predict. Knowing each player's deep-route share would raise the model's cross-validated R² from 0.32 to 0.48. Role is a big part of the error, but because it is only known after the draft, it explains the misses rather than fixing them.
 
-Sample size also matters. Two of the biggest positive surprises, Devontez Walker (74 routes) and Jermaine Burton (95 routes), have small samples dominated by deep routes, so their game speeds may be inflated. In contrast, Brian Thomas Jr. (predicted 2nd, actually 22nd) ran 954 routes as a high-volume starter. His game top speed reflects a full route tree rather than a mostly vertical role, which suggests our game speed measure partly reflects how a player is used, not just how fast he is.
+The surprise players illustrate this. The receivers who were faster than predicted ran deep on about 54% of their routes on average, compared with a median of about 40% across all receivers; Jermaine Burton ran deep on 77% of his routes. Among the five slower-than-predicted receivers the pattern is less clear: they ran deep on about 38% of their routes, close to the typical receiver, and Mitch Tinsley ran deep on 48% yet was still about 0.5 yd/s slower than predicted. The clearest role-driven case is Elijah Higgins, who lined up at tight end on about half of his NFL routes. Tight ends rarely get clean vertical releases, so his game speed reflects his position change more than his athleticism.
+
+**The Combine signal survives a role adjustment.** When we measure game speed only on deep routes, where every receiver has room to reach full speed, the Combine relationships barely change: 40 top speed still correlates 0.58 with game speed (0.60 on all routes), and the official 40 time −0.50 (−0.51). So role adds noise to game speed, but it does not explain away the link between Combine top speed and game speed.
+
+Not every surprise fits a role story. The biggest one, Ronnie Bell, ran a slow 4.54 40 and had modest sensor speeds (10.77 yd/s in the 40), yet reached 9.43 yd/s in games, 0.70 yd/s faster than predicted, while running deep on 48% of his routes, only slightly above the typical receiver. His case suggests that some players simply play faster than they test, which no Combine-based model can capture.
+
+Sample size also matters. Two of the biggest positive surprises, Devontez Walker (74 routes) and Jermaine Burton (95 routes), have small samples dominated by deep routes, so their game speeds may be inflated. In contrast, Brian Thomas (predicted 2nd, actually 22nd) was a high-volume starter. His game top speed reflects a full route tree rather than a mostly vertical role, which suggests our game speed measure partly reflects how a player is used, not just how fast he is.
 
 # Limitations
 
-**Game speed reflects role as well as ability.** Our game speed measure is based on how fast a receiver gets on his fastest routes, but a receiver who runs mostly deep routes has more chances to reach top speed than one who runs mostly short routes. The surprise players showed this clearly. Part of what the model "misses" is a difference in usage, not in athleticism.
+**Game speed reflects role as well as ability.** Our game speed measure is based on how fast a receiver gets on his fastest routes, but a receiver who runs mostly deep routes has more chances to reach top speed than one who runs mostly short routes. Across all receivers, the model's errors are strongly related to deep-route share (r = 0.48), so a large part of what the model "misses" is a difference in usage, not in athleticism. Our role measure is also simple: it counts route types but ignores route depth, alignment and coverage.
 
 **Small samples.** Only 56 receivers had complete data, and only 13 of them were in the 2025 test class. Results from a group this small are uncertain. A few players could shift the accuracy numbers noticeably, and receivers with few routes (such as Devontez Walker with 74) have less reliable game speed numbers.
 
@@ -575,10 +667,10 @@ Sample size also matters. Two of the biggest positive surprises, Devontez Walker
 
 # Future Work
 
-1.  **Adjust game speed for role.** Measure game speed only on comparable routes, such as go routes, or include each player's share of deep routes in the model. This would separate how fast a receiver is from how he is used.
+1.  **Adjust game speed for role.** Our deep-routes-only check is a first step. A fuller version would compare each receiver only on matched situations (same route, depth and coverage) to separate how fast a receiver is from how he is used, and could use projected role from college usage, which is known before the draft.
 2.  **Connect speed to production.** The play-level data includes the separation a receiver creates from his defender when the ball is thrown. A natural next step is to test whether Combine-predicted speed translates into more separation and more yards, not just faster running.
 3.  **Extend to other positions and future classes.** The same approach applies directly to defensive backs, whose job is to match receivers' speed. As more draft classes are added, the larger sample would allow more detailed models and more reliable rankings.
 
 # Conclusion
 
-Combine drills do predict how fast a wide receiver plays in NFL games, and the sensor data recorded at the Combine predicts it better than the official 40 time. The top speed a receiver reaches during the 40, combined with his speed on the go route, explained about a third of the differences between receivers in game top speed. That was roughly 50% more than the 40 time alone, and the model held up when ranking a new draft class it had never seen. Measures of burst, braking and general route-drill speed added little. The biggest remaining source of error is how a receiver is used, which suggests the next improvement should come from separating a player's speed from his role.
+Combine drills do predict how fast a wide receiver plays in NFL games, and the sensor data recorded at the Combine consistently predicted it better than the official 40 time. The top speed a receiver reaches during the 40 explained about a third of the differences between receivers in game top speed, roughly 50% more than the 40 time alone, and the model held up when ranking a new draft class it had never seen. With only 56 receivers, the size of that advantage is uncertain, and adding go-route speed helped little. Measures of burst, braking and general route-drill speed added little. The largest remaining source of error is how a receiver is used: receivers who run more deep routes play faster than their Combine numbers suggest. Even so, the link between Combine top speed and game speed holds when game speed is measured on deep routes alone.
