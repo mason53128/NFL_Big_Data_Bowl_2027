@@ -1,0 +1,7 @@
+data/
+*_cache/
+*_files/
+.Rhistory
+.RData
+.Rproj.user/
+Rplots.pdf
