@@ -1,19 +1,42 @@
 ---
 title: "From the Combine to Sundays: Do Combine Drills Predict a Wide Receiver's Game Speed?"
-authors: "Mason Mikolajczak, Julius Wu, Krishna Maganti, Liam Newhart"
+author:
+  - Mason Mikolajczak
+  - Julius Wu
+  - Krishna Maganti
+  - Liam Newhart
 date: today
+date-format: long
 format:
   html:
+    theme: default
     toc: true
+    toc-depth: 2
+    toc-title: "Contents"
     number-sections: true
     embed-resources: true
     code-overflow: wrap
+    fig-align: center
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    include-in-header:
+      text: |
+        <style>
+        body { font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.6; color: #222; }
+        h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: bold; color: #222; }
+        h1.title { font-size: 1.8rem; }
+        table { border-collapse: collapse; margin: 1em auto; font-size: 0.9em; }
+        thead th { border-top: 2px solid #222 !important; border-bottom: 1px solid #222 !important; }
+        tbody tr:last-child td { border-bottom: 2px solid #222; }
+        th, td { padding: 4px 10px; border: none; }
+        caption { caption-side: top; text-align: left; font-style: italic; color: #222; }
+        </style>
 execute:
   warning: false
   message: false
 ---
 
-# Executive Summary
+# Executive Summary {.unnumbered}
 
 Every spring, NFL teams time wide receivers in the 40-yard dash at the Scouting Combine, and that time often becomes shorthand for how fast a player is. But a 40 time is one number from one straight-line sprint, run without a defender or a ball in the air. What teams want to know is how fast a receiver will play on Sundays, running routes in real games. This project asks whether Combine drills can predict that game speed, and whether the new sensor data recorded at the Combine does better than the stopwatch.
 
@@ -62,10 +85,10 @@ data_dir <- "data"
 
 We used data from the 2027 NFL Big Data Bowl, which covers the 2023, 2024 and 2025 draft classes. Four sources were used:
 
-- **Combine results:** official measurements for each prospect, including the 40-yard dash, 10-yard split, height and weight.
-- **Combine tracking:** sensor data recorded ten times per second during every Combine drill, including each player's position on the field, speed (yards per second) and acceleration. Wide receivers ran the 40-yard dash and up to 15 receiver route drills, including the go route and the gauntlet.
-- **Game tracking:** the same type of sensor data for every play of NFL games in the 2023, 2024 and 2025 seasons.
-- **Play-level data:** information about each player on each play, including whether a receiver ran a route and which route he ran.
+-   **Combine results:** official measurements for each prospect, including the 40-yard dash, 10-yard split, height and weight.
+-   **Combine tracking:** sensor data recorded ten times per second during every Combine drill, including each player's position on the field, speed (yards per second) and acceleration. Wide receivers ran the 40-yard dash and up to 15 receiver route drills, including the go route and the gauntlet.
+-   **Game tracking:** the same type of sensor data for every play of NFL games in the 2023, 2024 and 2025 seasons.
+-   **Play-level data:** information about each player on each play, including whether a receiver ran a route and which route he ran.
 
 The Combine data includes 107 wide receivers: 39 from 2023, 31 from 2024 and 37 from 2025. Of these, 69 ran at least 50 routes in regular-season games. Not all of them took part in every drill: 6 of the 69 have no 40-yard dash tracking and 8 have no go-route tracking. The 56 receivers with every measure used in the models (official 40 time, 40 top speed, go-route speed and route speed score) form the modeling sample. Different parts of the analysis therefore use slightly different numbers of players, and we give the count each time.
 
@@ -86,14 +109,14 @@ wr_combine <- combine |>
 
 wr_ids <- wr_combine$nfl_id
 
-# WR combine tracking 
+# WR combine tracking
 wr_trk <- combine_trk |>
   filter(nfl_id %in% wr_ids, entity_type == "PLAYER")
 
 wr_combine |> count(draft_year, name = "n_wr") |> kable()
 ```
 
-## Drill overview
+## Combine Drill Overview
 
 The table below lists every Combine drill with tracking data for wide receivers, how many receivers ran it, and the highest speed anyone reached in it. Two things matter for what follows. First, receivers did not all run the same drills: the 40-yard dash has 94 receivers with tracking, and some route drills have fewer than 40. Second, drills differ a lot in how fast they can be run. The 40 and the go route reach 11 yards per second, while short routes such as the speed out top out around 8. Both facts shape how we build the Combine measures in the next section.
 
@@ -121,16 +144,16 @@ Before building features from the tracking data, we confirmed it measures what w
 
 We also found that the combine tracking file contains rows for the football itself, labeled with the receiver's ID. A thrown ball travels around 20 yards per second, so we kept only player rows (`entity_type == "PLAYER"`) to avoid misreading ball speed as receiver speed.
 
-## Building Combine Speed Features
+## Combine Speed Features
 
 The official Combine reports one number per drill. Tracking data shows how a player moves from moment to moment, so we can pull out several distinct speed traits. For each receiver, we compute:
 
-- **40 top speed:** the highest speed reached in the 40-yard dash (best attempt).
-- **40 burst:** the highest acceleration (speeding up only) during the 40, a measure of how quickly a player gets going.
-- **Go-route top speed:** the highest speed on the go route, a straight vertical route run while tracking a thrown ball, which is closer to game conditions than the 40. The Combine runs this drill only to the right side (`GO_ROUTE_RIGHT`), so there is one go-route measure per player.
-- **Route speed score:** how fast a player runs the other WR route drills, relative to the other receivers who ran the same drill. For each drill we convert his top speed to a z-score (how many standard deviations above or below that drill's average he was) and average these z-scores across drills. We use z-scores rather than raw speeds because receivers ran different sets of drills (between 5 and 12). Some drills, such as the post-corner, allow much higher speeds than others, such as the speed out, so a raw average would reward players for which drills they ran rather than how fast they ran them. The go route is left out because it is already its own measure.
-- **Route deceleration:** how quickly a player brakes on route drills (the median across drills), which captures sharp cuts.
-- **Gauntlet top speed:** the highest speed in the gauntlet drill, where the receiver catches a series of balls while running across the field.
+-   **40 top speed:** the highest speed reached in the 40-yard dash (best attempt).
+-   **40 burst:** the highest acceleration (speeding up only) during the 40, a measure of how quickly a player gets going.
+-   **Go-route top speed:** the highest speed on the go route, a straight vertical route run while tracking a thrown ball, which is closer to game conditions than the 40. The Combine runs this drill only to the right side (`GO_ROUTE_RIGHT`), so there is one go-route measure per player.
+-   **Route speed score:** how fast a player runs the other WR route drills, relative to the other receivers who ran the same drill. For each drill we convert his top speed to a z-score (how many standard deviations above or below that drill's average he was) and average these z-scores across drills. We use z-scores rather than raw speeds because receivers ran different sets of drills (between 5 and 12). Some drills, such as the post-corner, allow much higher speeds than others, such as the speed out, so a raw average would reward players for which drills they ran rather than how fast they ran them. The go route is left out because it is already its own measure.
+-   **Route deceleration:** how quickly a player brakes on route drills (the median across drills), which captures sharp cuts.
+-   **Gauntlet top speed:** the highest speed in the gauntlet drill, where the receiver catches a series of balls while running across the field.
 
 Sensor speeds are recorded every 0.1 seconds. To calculate acceleration and deceleration, we average speed over three consecutive frames (0.3 seconds) and take the change in this smoothed speed over 0.2 seconds. A single noisy frame would otherwise produce a large spurious acceleration, and a three-frame window is the shortest centered window that damps such spikes while keeping the timing of real accelerations, which last well over 0.3 seconds. Acceleration is signed: positive when a player speeds up and negative when he brakes. Top speeds use the raw speed. Smoothing changes the 40 top speed by at most 0.02 yards per second, so this choice does not matter for top speed.
 
@@ -207,7 +230,7 @@ wr_features |>
   kable(caption = "Correlations among Combine speed measures")
 ```
 
-### What the Combine speed measures tell us
+### What the Combine Speed Measures Show
 
 The summary table shows that tracking is missing for some receivers: 13 have no 40-yard dash tracking and 9 have no go-route tracking. One value of 40 burst (10.5 yards per second squared, against a median of 6.1) is far above the rest and is probably a sensor artifact. Burst turns out to be unrelated to game speed, so this value does not affect any conclusion below.
 
@@ -223,9 +246,9 @@ To measure how fast each receiver plays on Sundays, we used Next Gen Stats track
 
 Each player's routes were then summarized into three numbers:
 
-- **Game top speed:** the 95th percentile of his per-route maximum speeds. Most routes are short and never require full speed, so the median would mostly measure route type. The single maximum, on the other hand, is decided by one play and is exposed to sensor glitches (the largest recorded game speed is 12.6 yards per second, about 28 mph, which is not physically plausible). The 95th percentile describes how fast a receiver gets on his fastest one route in twenty.
-- **Typical route speed:** the median of his per-route maximum speeds.
-- **Game burst:** the 90th percentile of his acceleration in the first two seconds after the snap. We use a slightly lower percentile than for top speed because acceleration is noisier from frame to frame.
+-   **Game top speed:** the 95th percentile of his per-route maximum speeds. Most routes are short and never require full speed, so the median would mostly measure route type. The single maximum, on the other hand, is decided by one play and is exposed to sensor glitches (the largest recorded game speed is 12.6 yards per second, about 28 mph, which is not physically plausible). The 95th percentile describes how fast a receiver gets on his fastest one route in twenty.
+-   **Typical route speed:** the median of his per-route maximum speeds.
+-   **Game burst:** the 90th percentile of his acceleration in the first two seconds after the snap. We use a slightly lower percentile than for top speed because acceleration is noisier from frame to frame.
 
 Players needed at least 50 routes to be included. With 50 routes, the 95th percentile rests on the two or three fastest routes, which is the smallest sample we judged adequate; a higher cutoff would remove most of the 2025 class, who have played one season.
 
@@ -290,6 +313,7 @@ wr_game |> count(draft_year, name = "n_wr") |> kable(caption = "Receivers with 5
 ```
 
 ```{r}
+#| label: fastest-receivers-in-games
 wr_game |>
   arrange(desc(game_top_speed)) |>
   select(display_name, draft_year, n_routes, game_top_speed, game_typical_speed, game_burst) |>
@@ -298,11 +322,12 @@ wr_game |>
 ```
 
 ```{r}
+#| label: speed-vs-playing-time
 # Does the speed metric just reward playing time?
 cor(wr_game$game_top_speed, wr_game$n_routes)
 ```
 
-### What the game speed numbers tell us
+### What the Game Speed Numbers Show
 
 In total, 69 receivers ran at least 50 routes: 29 from the 2023 class, 23 from 2024 and 17 from 2025. The 2025 group is smallest because those players have had only one season to build up routes.
 
@@ -360,7 +385,7 @@ wr_model_data |>
   theme_minimal()
 ```
 
-### What the correlations tell us
+### What the Correlations Show
 
 All 69 receivers with game data ran at least some tracked Combine drills, but not all ran every drill. Each correlation uses every receiver who has both measures, so correlations involving the 40-yard dash use 63–64 receivers and those involving the go route use 61. The modeling section below uses the 56 receivers who have every measure, so its correlations differ slightly (for example, the official 40 time correlates −0.51 with game top speed among those 56, against −0.53 here).
 
@@ -392,8 +417,8 @@ We compared five linear regression models of increasing complexity, from a basel
 
 Accuracy on the players used to fit a model always looks better than accuracy on new players, so we judged each model on players it had not seen, in two ways:
 
-- **Leave-one-out cross-validation:** each receiver is predicted by a model trained on all the other receivers, repeated for every player. We report the typical prediction error (RMSE (Root Mean Squared Error), in yards per second) and the out-of-sample R², the share of differences between players the model explains.
-- **2025 test:** models are trained on the 2023 and 2024 draft classes only, then used to predict the 2025 class. This mimics how a team would use the model on a new draft class.
+-   **Leave-one-out cross-validation:** each receiver is predicted by a model trained on all the other receivers, repeated for every player. We report the typical prediction error (RMSE (Root Mean Squared Error), in yards per second) and the out-of-sample R², the share of differences between players the model explains.
+-   **2025 test:** models are trained on the 2023 and 2024 draft classes only, then used to predict the 2025 class. This mimics how a team would use the model on a new draft class.
 
 ```{r}
 #| label: model-data
@@ -474,7 +499,7 @@ summary(best_fit)$coefficients |>
 summary(best_fit)$r.squared
 ```
 
-### What the models tell us
+### What the Models Show
 
 Fifty-six receivers had every measure available: 22 from 2023, 21 from 2024 and 13 from 2025. This is lower than the previous count of 69 because some players skipped some drills, most commonly the 40-yard dash.
 
@@ -578,6 +603,8 @@ The one-measure and two-measure models produce nearly the same ranking (rank cor
 
 The top ten predicted receivers show what a ranking error of this size looks like for individual players. Seven of the ten finished in the actual top ten, and Isaiah Bond, Derius Davis, Jalin Hyatt and Tre Tucker were each predicted within four places of their actual rank. The three misses are informative. Brian Thomas (predicted 2nd, actually 22nd), Rakim Jarrett (7th to 27th) and Jonathan Mingo (10th to 41st) all ran fast at the Combine but reached lower top speeds in games. We return to possible reasons, including how each was used, below.
 
+### Ranking Accuracy by 40-Time Group
+
 Where in the field of receivers does the model improve on the 40 time? We split the receivers into thirds by official 40 time and compare, within each third, how many places each ranking misses a player's actual game-speed rank by on average.
 
 ```{r}
@@ -594,6 +621,8 @@ model_df |>
 
 The model's ranking misses by fewer places than the 40-time ranking in all three groups. The improvement is largest among the receivers with the fastest 40 times (10.7 vs. 12.5 places) and nearly disappears among the slowest (12.8 vs. 13.1). Among receivers who all run fast 40s, the official times are bunched within 0.08 seconds, and sensor top speed orders these players better than the stopwatch does. With about 19 receivers per group, these group averages are themselves uncertain, so we read the table as showing where the improvement appears rather than as a precise measurement of its size.
 
+### Quartile Comparison
+
 To check whether the model separates fast receivers from slow ones, we split both the predicted and the actual game speeds into quarters and cross-tabulate them. If the model separates the groups, most receivers should fall on the diagonal and very few in the opposite corners.
 
 ```{r}
@@ -608,6 +637,8 @@ quartile_tab |> kable(caption = "Predicted quarter (rows) vs. actual quarter (co
 ```
 
 The model separates the extremes well. Of the 14 receivers it predicts to be in the fastest quarter, 8 were in the fastest quarter in games and none was in the slowest. Of the 14 it predicts to be slowest, 8 were slowest and only 1 was in the fastest quarter. The middle two quarters mix much more, which matches the size of a typical prediction error: about 0.28 yards per second, close to the width of a middle quarter.
+
+### Largest Prediction Errors
 
 To understand where the model goes wrong, we list the five receivers who were most faster and the five who were most slower than predicted, and plot every receiver's prediction against his actual game speed.
 
@@ -643,7 +674,7 @@ ggplot(model_df, aes(pred_speed, game_top_speed)) +
 
 In the plot, the receivers are spread fairly evenly on both sides of the dashed line across the whole range of predictions, so the model does not consistently over- or under-predict fast or slow receivers. The three draft classes are also mixed together: the average miss is close to zero in each class (−0.01, 0.00 and +0.03 yards per second for 2023, 2024 and 2025), so the model is not biased against the class with only one season of games. Most points lie within 0.3 yards per second of the line (73% of receivers), and the labeled surprises stand out as clear exceptions, which we examine below.
 
-### Predicting a new draft class
+### Predicting a New Draft Class
 
 As a final test, we trained the model on the 2023 and 2024 classes only and used it to rank the 2025 rookies, the way a team would use it before a draft.
 
@@ -680,6 +711,8 @@ rookies_2025 |>
          `Predicted rank` = pred_rank, `Actual rank` = actual_rank) |>
   kable(digits = 2, caption = "2025 rookies: predicted vs. actual game-speed rank")
 ```
+
+### Receiver Role
 
 ```{r}
 #| label: route-mix
@@ -742,13 +775,13 @@ map_dfr(c("forty_top_speed", "forty", "go_top_speed"), function(v) {
   kable(digits = 2, caption = "Correlation with game top speed: all routes vs. deep routes only")
 ```
 
-### What the rankings and surprises tell us
+### What the Rankings and Surprises Show
 
 **Ranking.** The model's ranking of receivers matches their actual game-speed ranking with a rank correlation of 0.59, compared with 0.54 for a ranking by official 40 time. The gain in ranking is modest, and the group comparison above shows where it comes from: the model ranks receivers with the fastest 40 times better than the stopwatch does (an average miss of 10.7 places against 12.5), while among receivers with slower 40 times the two rankings perform about equally.
 
 **Predicting the 2025 class.** Trained only on earlier classes, the model ranked the 13 qualifying 2025 rookies with a rank correlation of 0.61. With 13 players this estimate is very imprecise: its approximate 95% interval runs from 0.03 to 0.88, so the result is consistent with anything from almost no ranking ability to a strong one. It correctly picked Isaiah Bond as the fastest rookie in games, and its top two picks (Bond and Arian Smith) both finished in the actual top three. Its largest rank miss was Tez Johnson (predicted 10th, actually 4th); Chimere Dike (3rd to 8th) and Jaylin Noel (6th to 11th) each missed by five places. Measured in speed rather than rank, the largest miss was Elic Ayomanor, who finished last among the rookies, about 0.56 yd/s slower than predicted. These individual results illustrate how the model would be used on a draft class, but with one class of 13 players they cannot by themselves show that it works; the cross-validation over all 56 receivers is the main evidence.
 
-**Role explains much of what the model misses.** Game top speed depends on how fast a receiver can run and also on how often his routes give him room to reach full speed. Across all 56 receivers, the model's misses are clearly related to deep-route share (r = 0.48, 95% CI 0.25–0.66, p < 0.001): receivers who run more go, post, corner and wheel routes tend to be faster in games than their Combine numbers predict. Adding deep-route share to the model raises its cross-validated R² from 0.32 to 0.48. Role therefore accounts for a large part of the error. Because role is only known after the draft, this helps explain the misses but cannot be used to improve predictions for prospects.
+**Role explains much of what the model misses.** Game top speed depends on how fast a receiver can run and also on how often his routes give him room to reach full speed. Across all 56 receivers, the model's misses are clearly related to deep-route share (r = 0.48, 95% CI 0.25–0.66, p \< 0.001): receivers who run more go, post, corner and wheel routes tend to be faster in games than their Combine numbers predict. Adding deep-route share to the model raises its cross-validated R² from 0.32 to 0.48. Role therefore accounts for a large part of the error. Because role is only known after the draft, this helps explain the misses but cannot be used to improve predictions for prospects.
 
 The surprise players illustrate this. The receivers who were faster than predicted ran deep on about 54% of their routes on average, compared with a median of about 40% across all receivers; Jermaine Burton ran deep on 77% of his routes. Among the five slower-than-predicted receivers the pattern is less clear: they ran deep on about 38% of their routes, close to the typical receiver, and Mitch Tinsley ran deep on 48% yet was still about 0.5 yd/s slower than predicted. The clearest role-driven case is Elijah Higgins, who lined up at tight end on about half of his NFL routes. Tight ends usually line up next to the offensive line and are often slowed at the line of scrimmage, so his lower game speed is likely due at least in part to this change of position.
 
@@ -784,20 +817,20 @@ Finally, the same approach can be extended to other positions and to future draf
 
 Combine drills predict how fast a wide receiver plays in NFL games, and the top speed recorded by the sensors during the 40 predicted it better than the official 40 time in most of our checks. Sensor top speed explained about a third of the differences between receivers in game top speed, roughly 50% more than the 40 time alone, and the model's ranking of a new draft class was broadly consistent with the cross-validation results. With only 56 receivers, the size of that advantage is uncertain, and adding go-route speed did not reliably improve predictions. Measures of burst, braking and general route-drill speed were at most weakly related to game speed. The largest remaining source of error is how a receiver is used: receivers who run more deep routes play faster than their Combine numbers suggest. Even so, the link between Combine top speed and game speed holds when game speed is measured on deep routes alone.
 
-# References
+# References {.unnumbered}
 
 **Data**
 
-- National Football League. 2026. *NFL Big Data Bowl 2027* \[data set\]. Kaggle. <https://www.kaggle.com/competitions/nfl-big-data-bowl-2027/data>
+-   National Football League. 2026. *NFL Big Data Bowl 2027* \[data set\]. Kaggle. <https://www.kaggle.com/competitions/nfl-big-data-bowl-2027/data>
 
 **Methods**
 
-- Bonett, Douglas G., and Thomas A. Wright. 2000. "Sample Size Requirements for Estimating Pearson, Kendall and Spearman Correlations." *Psychometrika* 65 (1): 23–28.
-- Efron, Bradley, and Robert J. Tibshirani. 1993. *An Introduction to the Bootstrap*. Chapman & Hall/CRC.
+-   Bonett, Douglas G., and Thomas A. Wright. 2000. "Sample Size Requirements for Estimating Pearson, Kendall and Spearman Correlations." *Psychometrika* 65 (1): 23–28.
+-   Efron, Bradley, and Robert J. Tibshirani. 1993. *An Introduction to the Bootstrap*. Chapman & Hall/CRC.
 
 **Software**
 
-- R Core Team. 2025. *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing. <https://www.R-project.org/>
-- Wickham, Hadley, et al. 2019. "Welcome to the tidyverse." *Journal of Open Source Software* 4 (43): 1686.
-- Barrett, Tyson, Matt Dowle, Arun Srinivasan, et al. *data.table: Extension of `data.frame`*. R package. <https://CRAN.R-project.org/package=data.table>
-- Xie, Yihui. *knitr: A General-Purpose Package for Dynamic Report Generation in R*. R package. <https://yihui.org/knitr/>
+-   R Core Team. 2025. *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing. <https://www.R-project.org/>
+-   Wickham, Hadley, et al. 2019. "Welcome to the tidyverse." *Journal of Open Source Software* 4 (43): 1686.
+-   Barrett, Tyson, Matt Dowle, Arun Srinivasan, et al. *data.table: Extension of `data.frame`*. R package. <https://CRAN.R-project.org/package=data.table>
+-   Xie, Yihui. *knitr: A General-Purpose Package for Dynamic Report Generation in R*. R package. <https://yihui.org/knitr/>
